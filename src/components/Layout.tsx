@@ -1,0 +1,72 @@
+import { CalendarClock, LayoutGrid, ListTree, Sparkles, UserPlus, Wallet, LogOut } from "lucide-react";
+import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFamily } from "@/contexts/FamilyContext";
+import { LogoMark } from "@/components/Logo";
+import { cn } from "@/lib/cn";
+
+const navItems = [
+  { to: "/", label: "Painel", icon: LayoutGrid, end: true },
+  { to: "/assistente", label: "Assistente", icon: Sparkles, end: false },
+  { to: "/contas", label: "Contas", icon: Wallet, end: false },
+  { to: "/fixas", label: "Fixas", icon: CalendarClock, end: false },
+  { to: "/lancamentos", label: "Lançamentos", icon: ListTree, end: false },
+];
+
+export function Layout() {
+  const { signOut } = useAuth();
+  const { family, member } = useFamily();
+
+  return (
+    <div className="mx-auto flex min-h-full max-w-lg flex-col">
+      <header className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <LogoMark size={30} />
+          <div>
+            <p className="text-sm font-semibold text-[var(--color-text)]">{family?.name}</p>
+            <p className="text-xs text-[var(--color-text-muted)]">Olá, {member?.display_name}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <NavLink
+            to="/convidar"
+            className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+          >
+            <UserPlus size={14} /> Convidar
+          </NavLink>
+          <button
+            onClick={signOut}
+            className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+          >
+            <LogOut size={14} /> Sair
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto px-4 py-4 pb-24">
+        <Outlet />
+      </main>
+
+      <nav className="fixed bottom-0 left-1/2 flex w-full max-w-lg -translate-x-1/2 gap-1 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-2 py-2 backdrop-blur">
+        {navItems.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                "flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition-colors",
+                isActive
+                  ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                  : "text-[var(--color-text-muted)]",
+              )
+            }
+          >
+            <Icon size={19} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
