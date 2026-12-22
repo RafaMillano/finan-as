@@ -13,11 +13,17 @@ interface RecurringBillsContextValue {
     input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
       total_installments?: number | null;
     },
+  ) => Promise<{ error: string | null; bill?: RecurringBill }>;
+  updateBill: (
+    id: string,
+    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+      total_installments?: number | null;
+    },
   ) => Promise<{ error: string | null }>;
   deactivateBill: (id: string) => Promise<{ error: string | null }>;
   markPaid: (
     bill: RecurringBill,
-    input: { year: number; month: number; amount: number; account_id: string; paid_on: string },
+    input: { year: number; month: number; amount: number; account_id: string | null; paid_on: string },
   ) => Promise<{ error: string | null }>;
   undoPayment: (payment: BillPayment) => Promise<{ error: string | null }>;
 }
@@ -60,8 +66,24 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
       total_installments?: number | null;
     },
   ) {
-    if (!family) return { error: "Sem família ativa" };
-    const { error } = await supabase.from("recurring_bills").insert({ ...input, family_id: family.id });
+    if (!family || !member) return { error: "Sem família ativa" };
+    const { data, error } = await supabase
+      .from("recurring_bills")
+      .insert({ ...input, family_id: family.id, created_by: member.id })
+      .select("*")
+      .single();
+    if (error) return { error: error.message };
+    await refresh();
+    return { error: null, bill: data ?? undefined };
+  }
+
+  async function updateBill(
+    id: string,
+    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+      total_installments?: number | null;
+    },
+  ) {
+    const { error } = await supabase.from("recurring_bills").update(input).eq("id", id);
     if (error) return { error: error.message };
     await refresh();
     return { error: null };
@@ -76,7 +98,7 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
 
   async function markPaid(
     bill: RecurringBill,
-    input: { year: number; month: number; amount: number; account_id: string; paid_on: string },
+    input: { year: number; month: number; amount: number; account_id: string | null; paid_on: string },
   ) {
     if (!family || !member) return { error: "Sem família ativa" };
 
@@ -125,7 +147,9 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <RecurringBillsContext.Provider value={{ loading, bills, payments, refresh, createBill, deactivateBill, markPaid, undoPayment }}>
+    <RecurringBillsContext.Provider
+      value={{ loading, bills, payments, refresh, createBill, updateBill, deactivateBill, markPaid, undoPayment }}
+    >
       {children}
     </RecurringBillsContext.Provider>
   );

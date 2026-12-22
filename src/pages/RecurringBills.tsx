@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, CalendarClock, Check, Plus, Undo2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Pencil, Plus, Undo2 } from "lucide-react";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { useRecurringBills } from "@/contexts/RecurringBillsContext";
@@ -16,10 +16,15 @@ import type { RecurringBill, TransactionKind } from "@/types/database";
 export function RecurringBills() {
   const { member } = useFamily();
   const { accounts, categories } = useFinanceData();
-  const { loading, bills, payments, createBill, deactivateBill, markPaid, undoPayment } = useRecurringBills();
+  const { loading, bills, payments, createBill, updateBill, deactivateBill, markPaid, undoPayment } = useRecurringBills();
   const [{ year, month }, setViewedMonth] = useState(currentYearMonth());
   const [showForm, setShowForm] = useState(false);
+  const [editingBill, setEditingBill] = useState<RecurringBill | null>(null);
   const [formKind, setFormKind] = useState<TransactionKind>("expense");
+  const [recurrence, setRecurrence] = useState<"mensal" | "parcelada" | "unica">("mensal");
+  const [installmentsCount, setInstallmentsCount] = useState("");
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
 
   const myAccounts = accounts.filter((a) => a.owner_id === member?.id);
@@ -66,104 +71,246 @@ export function RecurringBills() {
   const hasIncomeBills = visibleBills.some(({ bill }) => bill.kind === "income");
   const hasExpenseBills = visibleBills.some(({ bill }) => bill.kind === "expense");
 
-  async function handleCreate(e: FormEvent<HTMLFormElement>) {
+  function openNew() {
+    if (showForm && !editingBill) {
+      setShowForm(false);
+      return;
+    }
+    setEditingBill(null);
+    setFormKind("expense");
+    setRecurrence("mensal");
+    setInstallmentsCount("");
+    setAlreadyPaid(false);
+    setFormError(null);
+    setShowForm(true);
+  }
+
+  function openEdit(bill: RecurringBill) {
+    setEditingBill(bill);
+    setFormKind(bill.kind);
+    if (bill.total_installments === 1) {
+      setRecurrence("unica");
+      setInstallmentsCount("");
+    } else if (bill.total_installments && bill.total_installments > 1) {
+      setRecurrence("parcelada");
+      setInstallmentsCount(String(bill.total_installments));
+    } else {
+      setRecurrence("mensal");
+      setInstallmentsCount("");
+    }
+    setAlreadyPaid(false);
+    setFormError(null);
+    setShowForm(true);
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget; // guarda a referência antes do await — depois dele, e.currentTarget já não existe mais
+    setFormError(null);
+
+    let totalInstallments: number | null = null;
+    if (recurrence === "unica") totalInstallments = 1;
+    if (recurrence === "parcelada") {
+      const n = Number(installmentsCount);
+      if (!n || n < 2) {
+        setFormError("Informe o número de parcelas (2 ou mais).");
+        return;
+      }
+      totalInstallments = n;
+    }
+
     const form = new FormData(formEl);
-    const installments = Number(form.get("total_installments"));
-    const result = await createBill({
+    const payload = {
       name: String(form.get("name")),
       kind: formKind,
-      account_id: String(form.get("account_id")),
+      account_id: (form.get("account_id") as string) || null,
       category_id: (form.get("category_id") as string) || null,
       estimated_amount: Number(String(form.get("estimated_amount")).replace(",", ".")) || 0,
       due_day: Number(form.get("due_day")) || 1,
-      total_installments: installments > 0 ? installments : null,
-    });
-    if (!result.error) {
-      formEl.reset();
-      setShowForm(false);
-      setFormKind("expense");
+      total_installments: totalInstallments,
+    };
+
+    if (editingBill) {
+      const result = await updateBill(editingBill.id, payload);
+      if (result.error) {
+        setFormError(result.error);
+        return;
+      }
+    } else {
+      const result = await createBill(payload);
+      if (result.error) {
+        setFormError(result.error);
+        return;
+      }
+      if (alreadyPaid && result.bill) {
+        await markPaid(result.bill, {
+          year: curYear,
+          month: curMonth,
+          amount: payload.estimated_amount,
+          account_id: payload.account_id,
+          paid_on: todayIso(),
+        });
+      }
     }
+
+    formEl.reset();
+    setShowForm(false);
+    setEditingBill(null);
+    setFormKind("expense");
+    setRecurrence("mensal");
+    setInstallmentsCount("");
+    setAlreadyPaid(false);
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-[var(--color-text)]">Contas fixas</h1>
-        <Button variant="secondary" onClick={() => setShowForm((v) => !v)}>
+        <Button variant="secondary" onClick={openNew}>
           <Plus size={16} /> Nova
         </Button>
       </div>
 
       {showForm && (
         <Card>
-          {myAccounts.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-muted)]">Crie uma conta sua em "Contas" primeiro.</p>
-          ) : (
-            <form onSubmit={handleCreate} className="flex flex-col gap-3">
-              <div className="flex rounded-xl border border-[var(--color-border)] p-1 text-sm">
-                <button
-                  type="button"
-                  className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "expense" ? "bg-[var(--color-expense)] text-white" : "text-[var(--color-text-muted)]"}`}
-                  onClick={() => setFormKind("expense")}
-                >
-                  Despesa (pago)
-                </button>
-                <button
-                  type="button"
-                  className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "income" ? "bg-[var(--color-income)] text-white" : "text-[var(--color-text-muted)]"}`}
-                  onClick={() => setFormKind("income")}
-                >
-                  Receita (recebido)
-                </button>
+          <form key={editingBill?.id ?? "new"} onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <div className="flex rounded-xl border border-[var(--color-border)] p-1 text-sm">
+              <button
+                type="button"
+                className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "expense" ? "bg-[var(--color-expense)] text-white" : "text-[var(--color-text-muted)]"}`}
+                onClick={() => setFormKind("expense")}
+              >
+                Despesa (pago)
+              </button>
+              <button
+                type="button"
+                className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "income" ? "bg-[var(--color-income)] text-white" : "text-[var(--color-text-muted)]"}`}
+                onClick={() => setFormKind("income")}
+              >
+                Receita (recebido)
+              </button>
+            </div>
+            <div>
+              <Label htmlFor="name">Nome</Label>
+              <Input
+                id="name"
+                name="name"
+                required
+                defaultValue={editingBill?.name}
+                placeholder={formKind === "income" ? "Ex: Aluguel recebido" : "Ex: Aluguel ou Padaria"}
+              />
+            </div>
+            <div>
+              <Label htmlFor="estimated_amount">Valor estimado</Label>
+              <CurrencyInput
+                id="estimated_amount"
+                name="estimated_amount"
+                required
+                defaultValue={editingBill ? String(editingBill.estimated_amount).replace(".", ",") : undefined}
+                placeholder="0,00"
+              />
+            </div>
+            <div>
+              <Label htmlFor="due_day">Dia do vencimento</Label>
+              <Input
+                id="due_day"
+                name="due_day"
+                type="number"
+                min={1}
+                max={31}
+                required
+                defaultValue={editingBill?.due_day ?? todayIso().slice(-2)}
+              />
+            </div>
+
+            <div>
+              <Label>Repete</Label>
+              <div className="flex rounded-xl border border-[var(--color-border)] p-1 text-xs">
+                {(
+                  [
+                    { value: "mensal", label: "Todo mês" },
+                    { value: "parcelada", label: "Parcelado" },
+                    { value: "unica", label: "Única vez" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`flex-1 rounded-lg py-1.5 font-medium transition ${recurrence === opt.value ? "bg-[var(--color-primary)] text-white" : "text-[var(--color-text-muted)]"}`}
+                    onClick={() => setRecurrence(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <div>
-                <Label htmlFor="name">Nome</Label>
-                <Input id="name" name="name" required placeholder={formKind === "income" ? "Ex: Aluguel recebido" : "Ex: Aluguel"} />
-              </div>
-              <div>
-                <Label htmlFor="estimated_amount">Valor estimado</Label>
-                <CurrencyInput id="estimated_amount" name="estimated_amount" required placeholder="0,00" />
-              </div>
-              <div>
-                <Label htmlFor="due_day">Dia do vencimento</Label>
-                <Input id="due_day" name="due_day" type="number" min={1} max={31} required defaultValue={5} />
-              </div>
-              <div>
-                <Label htmlFor="total_installments">Número de parcelas (opcional)</Label>
+              {recurrence === "parcelada" && (
                 <Input
-                  id="total_installments"
-                  name="total_installments"
                   type="number"
-                  min={1}
-                  placeholder="Deixe em branco se não for parcelado"
+                  min={2}
+                  className="mt-2"
+                  placeholder="Em quantas vezes? Ex: 10"
+                  value={installmentsCount}
+                  onChange={(e) => setInstallmentsCount(e.target.value)}
                 />
-              </div>
-              <div>
-                <Label htmlFor="account_id">{formKind === "income" ? "Cai em" : "Paga com"}</Label>
-                <Select id="account_id" name="account_id" required>
-                  {myAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="category_id">Categoria</Label>
-                <Select id="category_id" name="category_id">
-                  <option value="">Sem categoria</option>
-                  {categoriesForKind.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Button type="submit">Salvar</Button>
-            </form>
-          )}
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="account_id">{formKind === "income" ? "Cai em (opcional)" : "Paga com (opcional)"}</Label>
+              <Select id="account_id" name="account_id" defaultValue={editingBill?.account_id ?? ""}>
+                <option value="">Sem conta</option>
+                {myAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="category_id">Categoria</Label>
+              <Select id="category_id" name="category_id" defaultValue={editingBill?.category_id ?? ""}>
+                <option value="">Sem categoria</option>
+                {categoriesForKind.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            {!editingBill && (
+              <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
+                <input
+                  type="checkbox"
+                  checked={alreadyPaid}
+                  onChange={(e) => setAlreadyPaid(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--color-border)] accent-[var(--color-primary)]"
+                />
+                {formKind === "income" ? "Já foi recebida" : "Já foi paga"}
+              </label>
+            )}
+
+            {formError && <p className="text-sm text-[var(--color-expense)]">{formError}</p>}
+
+            <div className="flex gap-2">
+              <Button type="submit" className="flex-1">
+                {editingBill ? "Salvar alterações" : "Salvar"}
+              </Button>
+              {editingBill && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => {
+                    setEditingBill(null);
+                    setShowForm(false);
+                  }}
+                >
+                  Cancelar
+                </Button>
+              )}
+            </div>
+          </form>
         </Card>
       )}
 
@@ -233,7 +380,18 @@ export function RecurringBills() {
                     {bill.total_installments ? ` · Parcela ${installment}/${bill.total_installments}` : ""}
                   </p>
                 </div>
-                <StatusBadge paid={!!payment} overdue={overdue} isIncome={isIncome} />
+                <div className="flex items-center gap-2">
+                  {bill.created_by === member?.id && (
+                    <button
+                      onClick={() => openEdit(bill)}
+                      className="text-[var(--color-text-muted)] hover:text-[var(--color-primary)]"
+                      aria-label="Editar conta fixa"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
+                  <StatusBadge paid={!!payment} overdue={overdue} isIncome={isIncome} />
+                </div>
               </div>
 
               {payment ? (
@@ -267,7 +425,7 @@ export function RecurringBills() {
                   <Button className="flex-1" onClick={() => setPayingBillId(bill.id)}>
                     <Check size={16} /> {isIncome ? "Marcar como recebido" : "Marcar como pago"}
                   </Button>
-                  {accounts.find((a) => a.id === bill.account_id)?.owner_id === member?.id && (
+                  {bill.created_by === member?.id && (
                     <button
                       onClick={() => deactivateBill(bill.id)}
                       className="px-2 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-expense)]"

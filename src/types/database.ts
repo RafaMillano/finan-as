@@ -37,13 +37,14 @@ export interface Account {
   color: string;
   visibility: Visibility;
   initial_balance: number;
+  invoice_due_day: number | null;
   created_at: string;
 }
 
 export interface Transaction {
   id: string;
   family_id: string;
-  account_id: string;
+  account_id: string | null;
   category_id: string | null;
   member_id: string;
   kind: TransactionKind;
@@ -56,7 +57,8 @@ export interface Transaction {
 export interface RecurringBill {
   id: string;
   family_id: string;
-  account_id: string;
+  account_id: string | null;
+  created_by: string;
   category_id: string | null;
   name: string;
   kind: TransactionKind;
@@ -66,6 +68,30 @@ export interface RecurringBill {
   start_year: number;
   start_month: number;
   active: boolean;
+  created_at: string;
+}
+
+export type GoalContributionKind = "deposito" | "retirada";
+
+export interface Goal {
+  id: string;
+  family_id: string;
+  created_by: string;
+  name: string;
+  color: string;
+  target_amount: number | null;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface GoalContribution {
+  id: string;
+  goal_id: string;
+  family_id: string;
+  member_id: string;
+  kind: GoalContributionKind;
+  amount: number;
+  occurred_on: string;
   created_at: string;
 }
 

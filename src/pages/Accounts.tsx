@@ -9,20 +9,30 @@ import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency } from "@/lib/format";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/account-icon";
+import { currentYearMonth, monthKey as toMonthKey } from "@/lib/month";
 import { ACCOUNT_TYPE_LABELS, type AccountType, type Visibility } from "@/types/database";
 
 const ACCOUNT_COLORS = ["#0f766e", "#7c3aed", "#dc2626", "#0891b2", "#d97706", "#65a30d"];
 
 export function Accounts() {
   const { member } = useFamily();
-  const { accounts, balances, createAccount, deleteAccount } = useFinanceData();
+  const { accounts, transactions, balances, createAccount, deleteAccount } = useFinanceData();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("conta_corrente");
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [initialBalance, setInitialBalance] = useState("0");
+  const [invoiceDueDay, setInvoiceDueDay] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const currentMonthKey = toMonthKey(currentYearMonth().year, currentYearMonth().month);
+
+  function currentInvoice(accountId: string) {
+    return transactions
+      .filter((t) => t.account_id === accountId && t.kind === "expense" && t.occurred_on.startsWith(currentMonthKey))
+      .reduce((sum, t) => sum + t.amount, 0);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -37,6 +47,7 @@ export function Accounts() {
       color: ACCOUNT_COLORS[accounts.length % ACCOUNT_COLORS.length],
       initial_balance: Number(initialBalance.replace(",", ".")) || 0,
       owner_id: member.id,
+      invoice_due_day: type === "cartao_credito" && invoiceDueDay ? Number(invoiceDueDay) : null,
     });
 
     setSubmitting(false);
@@ -46,6 +57,7 @@ export function Accounts() {
     }
     setName("");
     setInitialBalance("0");
+    setInvoiceDueDay("");
     setShowForm(false);
   }
 
@@ -83,6 +95,20 @@ export function Accounts() {
                 onChange={(e) => setInitialBalance(e.target.value)}
               />
             </div>
+            {type === "cartao_credito" && (
+              <div>
+                <Label htmlFor="invoiceDueDay">Dia de vencimento da fatura (opcional)</Label>
+                <Input
+                  id="invoiceDueDay"
+                  type="number"
+                  min={1}
+                  max={31}
+                  placeholder="Ex: 10"
+                  value={invoiceDueDay}
+                  onChange={(e) => setInvoiceDueDay(e.target.value)}
+                />
+              </div>
+            )}
             <div>
               <Label htmlFor="visibility">Visibilidade</Label>
               <Select id="visibility" value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>
@@ -123,6 +149,11 @@ export function Accounts() {
                   <p className="text-xs text-[var(--color-text-muted)]">
                     {ACCOUNT_TYPE_LABELS[account.type]} · {account.visibility === "shared" ? "Compartilhada" : "Privada"}
                   </p>
+                  {account.type === "cartao_credito" && account.invoice_due_day && (
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      Fatura deste mês: {formatCurrency(currentInvoice(account.id))} · vence dia {account.invoice_due_day}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-3">

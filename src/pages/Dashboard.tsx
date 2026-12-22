@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { useRecurringBills } from "@/contexts/RecurringBillsContext";
+import { useGoals } from "@/contexts/GoalsContext";
 import { Card } from "@/components/ui/Card";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { QuickCapture } from "@/components/QuickCapture";
@@ -18,6 +19,7 @@ export function Dashboard() {
   const { members } = useFamily();
   const { loading, accounts, categories, transactions, balances, totalBalance } = useFinanceData();
   const { bills, payments } = useRecurringBills();
+  const { goals, savedByGoal } = useGoals();
   const [{ year, month }, setViewedMonth] = useState(currentYearMonth());
 
   const memberName = useMemo(() => {
@@ -49,9 +51,43 @@ export function Dashboard() {
       .sort((a, b) => b.amount - a.amount);
   }, [monthTransactions, categoryName]);
 
+  const incomeByCategory = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const t of monthTransactions) {
+      if (t.kind !== "income") continue;
+      const key = t.category_id ?? "sem-categoria";
+      totals.set(key, (totals.get(key) ?? 0) + t.amount);
+    }
+    return [...totals.entries()]
+      .map(([categoryId, amount]) => ({
+        categoryId,
+        amount,
+        category: categoryId === "sem-categoria" ? undefined : categoryName(categoryId),
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [monthTransactions, categoryName]);
+
   const monthIncome = monthTransactions.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0);
   const monthExpense = monthTransactions.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0);
   const maxCategoryAmount = expensesByCategory[0]?.amount ?? 0;
+  const maxIncomeCategoryAmount = incomeByCategory[0]?.amount ?? 0;
+
+  const previousMonth = useMemo(() => {
+    const { year: y, month: m } = shiftMonth(year, month, -1);
+    const key = toMonthKey(y, m);
+    const prevTransactions = transactions.filter((t) => t.occurred_on.startsWith(key));
+    return {
+      income: prevTransactions.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0),
+      expense: prevTransactions.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0),
+    };
+  }, [transactions, year, month]);
+
+  function deltaLabel(current: number, previous: number) {
+    if (previous <= 0) return null;
+    const pct = Math.round(((current - previous) / previous) * 100);
+    if (pct === 0) return "igual ao mês passado";
+    return `${pct > 0 ? "+" : ""}${pct}% vs. mês passado`;
+  }
 
   const { year: curYear, month: curMonth } = currentYearMonth();
   const isCurrentMonth = year === curYear && month === curMonth;
@@ -107,9 +143,23 @@ export function Dashboard() {
 
       <Card className="flex flex-col gap-3">
         <MonthNavigator year={year} month={month} onChange={(y, m) => setViewedMonth({ year: y, month: m })} />
-        <div className="flex gap-5 text-xs tabular-nums text-[var(--color-text-muted)]">
-          <span style={{ color: "var(--color-income)" }}>↑ Entradas: {formatCurrency(monthIncome)}</span>
-          <span style={{ color: "var(--color-expense)" }}>↓ Saídas: {formatCurrency(monthExpense)}</span>
+        <div className="flex gap-6 text-xs">
+          <div>
+            <p className="tabular-nums font-medium" style={{ color: "var(--color-income)" }}>
+              ↑ Entradas: {formatCurrency(monthIncome)}
+            </p>
+            {deltaLabel(monthIncome, previousMonth.income) && (
+              <p className="text-[var(--color-text-muted)]">{deltaLabel(monthIncome, previousMonth.income)}</p>
+            )}
+          </div>
+          <div>
+            <p className="tabular-nums font-medium" style={{ color: "var(--color-expense)" }}>
+              ↓ Saídas: {formatCurrency(monthExpense)}
+            </p>
+            {deltaLabel(monthExpense, previousMonth.expense) && (
+              <p className="text-[var(--color-text-muted)]">{deltaLabel(monthExpense, previousMonth.expense)}</p>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -139,6 +189,29 @@ export function Dashboard() {
           </Card>
         </Link>
       )}
+
+      <Link to="/caixinhas" className="block active:scale-[0.98]">
+        <Card className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              style={{ background: "color-mix(in srgb, var(--color-primary) 15%, transparent)", color: "var(--color-primary)" }}
+            >
+              <PiggyBank size={17} />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-[var(--color-text)]">Caixinhas</p>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                {goals.length === 0
+                  ? "Separe dinheiro para um objetivo"
+                  : `${goals.length} caixinha${goals.length > 1 ? "s" : ""} · ${formatCurrency(
+                      [...savedByGoal.values()].reduce((s, v) => s + v, 0),
+                    )} guardado`}
+              </p>
+            </div>
+          </div>
+        </Card>
+      </Link>
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Contas</h2>
@@ -220,6 +293,45 @@ export function Dashboard() {
           })}
         </Card>
       </div>
+
+      {incomeByCategory.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Receitas por categoria</h2>
+          <Card className="flex flex-col gap-3">
+            {incomeByCategory.map(({ categoryId, amount, category }) => {
+              const Icon = getCategoryIcon(category?.name);
+              return (
+                <div key={categoryId} className="flex items-center gap-3">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      background: `color-mix(in srgb, ${category?.color ?? "var(--color-income)"} 18%, transparent)`,
+                      color: category?.color ?? "var(--color-income)",
+                    }}
+                  >
+                    <Icon size={15} />
+                  </span>
+                  <div className="flex-1">
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="text-[var(--color-text)]">{category?.name ?? "Sem categoria"}</span>
+                      <span className="tabular-nums text-[var(--color-text-muted)]">{formatCurrency(amount)}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-black/5 dark:bg-white/10">
+                      <div
+                        className="h-1.5 rounded-full"
+                        style={{
+                          width: `${maxIncomeCategoryAmount ? (amount / maxIncomeCategoryAmount) * 100 : 0}%`,
+                          background: category?.color ?? "var(--color-income)",
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        </div>
+      )}
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Lançamentos do mês</h2>

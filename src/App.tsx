@@ -12,6 +12,8 @@ import { Accounts } from "@/pages/Accounts";
 import { Transactions } from "@/pages/Transactions";
 import { Assistant } from "@/pages/Assistant";
 import { RecurringBills } from "@/pages/RecurringBills";
+import { Categories } from "@/pages/Categories";
+import { Goals } from "@/pages/Goals";
 import { Invite } from "@/pages/Invite";
 import { Security } from "@/pages/Security";
 
@@ -72,6 +74,8 @@ export default function App() {
         <Route path="contas" element={<Accounts />} />
         <Route path="fixas" element={<RecurringBills />} />
         <Route path="lancamentos" element={<Transactions />} />
+        <Route path="categorias" element={<Categories />} />
+        <Route path="caixinhas" element={<Goals />} />
         <Route path="convidar" element={<Invite />} />
         <Route path="seguranca" element={<Security />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { FamilyProvider } from "@/contexts/FamilyContext";
 import { FinanceDataProvider } from "@/contexts/FinanceDataContext";
 import { RecurringBillsProvider } from "@/contexts/RecurringBillsContext";
+import { GoalsProvider } from "@/contexts/GoalsContext";
 import { AssistantProvider } from "@/contexts/AssistantContext";
 
 createRoot(document.getElementById("root")!).render(
@@ -16,9 +17,11 @@ createRoot(document.getElementById("root")!).render(
         <FamilyProvider>
           <FinanceDataProvider>
             <RecurringBillsProvider>
-              <AssistantProvider>
-                <App />
-              </AssistantProvider>
+              <GoalsProvider>
+                <AssistantProvider>
+                  <App />
+                </AssistantProvider>
+              </GoalsProvider>
             </RecurringBillsProvider>
           </FinanceDataProvider>
         </FamilyProvider>
