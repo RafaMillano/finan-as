@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
+import { Button } from "@/components/ui/Button";
 import { Input, Label, Select } from "@/components/ui/Field";
 import type { TransactionKind } from "@/types/database";
 
@@ -73,49 +73,42 @@ export function CategorySelect({
           <option value={NEW_VALUE}>+ Nova categoria...</option>
         </Select>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
+          <Input
+            autoFocus
+            placeholder="Nome da nova categoria"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                confirmNew();
+              }
+              if (e.key === "Escape") {
+                setCreating(false);
+                setNewName("");
+                setError(null);
+              }
+            }}
+          />
+          {error && <p className="text-xs text-[var(--color-expense)]">{error}</p>}
           <div className="flex gap-2">
-            <Input
-              autoFocus
-              placeholder="Nome da nova categoria"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  confirmNew();
-                }
-                if (e.key === "Escape") {
-                  setCreating(false);
-                  setNewName("");
-                  setError(null);
-                }
-              }}
+            <Button type="button" className="flex-1" disabled={submitting || !newName.trim()} onClick={confirmNew}>
+              Criar categoria
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
               className="flex-1"
-            />
-            <button
-              type="button"
-              onClick={confirmNew}
-              disabled={submitting || !newName.trim()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white disabled:opacity-50"
-              aria-label="Criar categoria"
-            >
-              <Check size={16} />
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setCreating(false);
                 setNewName("");
                 setError(null);
               }}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)]"
-              aria-label="Cancelar"
             >
-              <X size={16} />
-            </button>
+              Voltar
+            </Button>
           </div>
-          {error && <p className="text-xs text-[var(--color-expense)]">{error}</p>}
         </div>
       )}
     </div>
