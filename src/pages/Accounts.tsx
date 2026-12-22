@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, parseCurrencyInput } from "@/lib/format";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/account-icon";
 import { currentYearMonth, monthKey as toMonthKey } from "@/lib/month";
 import { ACCOUNT_TYPE_LABELS, type AccountType, type Visibility } from "@/types/database";
@@ -21,7 +21,7 @@ export function Accounts() {
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("conta_corrente");
   const [visibility, setVisibility] = useState<Visibility>("private");
-  const [initialBalance, setInitialBalance] = useState("0");
+  const [initialBalance, setInitialBalance] = useState("");
   const [invoiceDueDay, setInvoiceDueDay] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,7 +45,7 @@ export function Accounts() {
       type,
       visibility,
       color: ACCOUNT_COLORS[accounts.length % ACCOUNT_COLORS.length],
-      initial_balance: Number(initialBalance.replace(",", ".")) || 0,
+      initial_balance: parseCurrencyInput(initialBalance),
       owner_id: member.id,
       invoice_due_day: type === "cartao_credito" && invoiceDueDay ? Number(invoiceDueDay) : null,
     });
@@ -56,7 +56,7 @@ export function Accounts() {
       return;
     }
     setName("");
-    setInitialBalance("0");
+    setInitialBalance("");
     setInvoiceDueDay("");
     setShowForm(false);
   }
@@ -91,6 +91,7 @@ export function Accounts() {
               <Label htmlFor="initialBalance">Saldo inicial</Label>
               <CurrencyInput
                 id="initialBalance"
+                placeholder="0,00"
                 value={initialBalance}
                 onChange={(e) => setInitialBalance(e.target.value)}
               />

@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
-import { formatCurrency, todayIso } from "@/lib/format";
+import { formatCurrency, parseCurrencyInput, todayIso } from "@/lib/format";
 import type { Goal, GoalContributionKind } from "@/types/database";
 
 const PALETTE = ["#0f766e", "#7c3aed", "#dc2626", "#0891b2", "#d97706", "#65a30d", "#db2777", "#4338ca"];
@@ -28,7 +28,7 @@ export function Goals() {
     const result = await createGoal({
       name: name.trim(),
       color: PALETTE[goals.length % PALETTE.length],
-      target_amount: targetAmount ? Number(targetAmount.replace(",", ".")) || null : null,
+      target_amount: targetAmount ? parseCurrencyInput(targetAmount) || null : null,
     });
     setSubmitting(false);
     if (result.error) {
@@ -186,7 +186,7 @@ function ContributionForm({
           disabled={submitting || !amount}
           onClick={async () => {
             setSubmitting(true);
-            await onConfirm(Number(amount.replace(",", ".")) || 0, occurredOn);
+            await onConfirm(parseCurrencyInput(amount), occurredOn);
             setSubmitting(false);
           }}
         >

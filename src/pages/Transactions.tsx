@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
-import { formatCurrency, formatDate, todayIso } from "@/lib/format";
+import { formatCurrency, formatCurrencyInput, formatDate, parseCurrencyInput, todayIso } from "@/lib/format";
 import type { Transaction, TransactionKind } from "@/types/database";
 
 export function Transactions() {
@@ -71,7 +71,7 @@ export function Transactions() {
     setKind(t.kind);
     setAccountId(t.account_id ?? "");
     setCategoryId(t.category_id ?? "");
-    setAmount(String(t.amount).replace(".", ","));
+    setAmount(formatCurrencyInput(t.amount));
     setDescription(t.description ?? "");
     setOccurredOn(t.occurred_on);
     setError(null);
@@ -83,7 +83,7 @@ export function Transactions() {
     if (!member) return;
     setError(null);
 
-    const numericAmount = Number(amount.replace(",", "."));
+    const numericAmount = parseCurrencyInput(amount);
     if (!numericAmount || numericAmount <= 0) {
       setError("Preencha um valor válido.");
       return;

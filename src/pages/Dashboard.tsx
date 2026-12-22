@@ -13,7 +13,43 @@ import { AiInsightCard } from "@/components/AiInsightCard";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { getCategoryIcon } from "@/lib/category-icon";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/account-icon";
-import { currentYearMonth, monthKey as toMonthKey, shiftMonth } from "@/lib/month";
+import { currentYearMonth, monthKey as toMonthKey, shiftMonth, installmentNumber } from "@/lib/month";
+import type { Category, RecurringBill, Transaction, TransactionKind } from "@/types/database";
+
+// Soma o que já foi pago/recebido (lançamentos) com o que ainda está previsto
+// (contas fixas do mês que ainda não foram marcadas), por categoria — assim
+// uma conta fixa categorizada aparece aqui mesmo antes de ser paga.
+function categoryBreakdown(
+  kind: TransactionKind,
+  monthTransactions: Transaction[],
+  unpaidBills: RecurringBill[],
+  categoryName: (id: string | null) => Category | undefined,
+) {
+  const totals = new Map<string, { paid: number; pending: number }>();
+  for (const t of monthTransactions) {
+    if (t.kind !== kind) continue;
+    const key = t.category_id ?? "sem-categoria";
+    const entry = totals.get(key) ?? { paid: 0, pending: 0 };
+    entry.paid += t.amount;
+    totals.set(key, entry);
+  }
+  for (const bill of unpaidBills) {
+    if (bill.kind !== kind) continue;
+    const key = bill.category_id ?? "sem-categoria";
+    const entry = totals.get(key) ?? { paid: 0, pending: 0 };
+    entry.pending += bill.estimated_amount;
+    totals.set(key, entry);
+  }
+  return [...totals.entries()]
+    .map(([categoryId, { paid, pending }]) => ({
+      categoryId,
+      paid,
+      pending,
+      amount: paid + pending,
+      category: categoryId === "sem-categoria" ? undefined : categoryName(categoryId),
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
 
 export function Dashboard() {
   const { members } = useFamily();
@@ -35,37 +71,26 @@ export function Dashboard() {
   const monthKey = toMonthKey(year, month);
   const monthTransactions = transactions.filter((t) => t.occurred_on.startsWith(monthKey));
 
-  const expensesByCategory = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const t of monthTransactions) {
-      if (t.kind !== "expense") continue;
-      const key = t.category_id ?? "sem-categoria";
-      totals.set(key, (totals.get(key) ?? 0) + t.amount);
-    }
-    return [...totals.entries()]
-      .map(([categoryId, amount]) => ({
-        categoryId,
-        amount,
-        category: categoryId === "sem-categoria" ? undefined : categoryName(categoryId),
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [monthTransactions, categoryName]);
+  // Contas fixas que valem para o mês em tela (pela regra de parcelas) e que
+  // ainda não foram marcadas como pagas/recebidas nesse mês.
+  const unpaidBillsThisMonth = useMemo(() => {
+    return bills
+      .filter((bill) => {
+        const installment = installmentNumber(bill.start_year, bill.start_month, year, month);
+        return installment >= 1 && (!bill.total_installments || installment <= bill.total_installments);
+      })
+      .filter((bill) => !payments.some((p) => p.recurring_bill_id === bill.id && p.year === year && p.month === month));
+  }, [bills, payments, year, month]);
 
-  const incomeByCategory = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const t of monthTransactions) {
-      if (t.kind !== "income") continue;
-      const key = t.category_id ?? "sem-categoria";
-      totals.set(key, (totals.get(key) ?? 0) + t.amount);
-    }
-    return [...totals.entries()]
-      .map(([categoryId, amount]) => ({
-        categoryId,
-        amount,
-        category: categoryId === "sem-categoria" ? undefined : categoryName(categoryId),
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [monthTransactions, categoryName]);
+  const expensesByCategory = useMemo(
+    () => categoryBreakdown("expense", monthTransactions, unpaidBillsThisMonth, categoryName),
+    [monthTransactions, unpaidBillsThisMonth, categoryName],
+  );
+
+  const incomeByCategory = useMemo(
+    () => categoryBreakdown("income", monthTransactions, unpaidBillsThisMonth, categoryName),
+    [monthTransactions, unpaidBillsThisMonth, categoryName],
+  );
 
   const monthIncome = monthTransactions.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0);
   const monthExpense = monthTransactions.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0);
@@ -253,16 +278,16 @@ export function Dashboard() {
           {expensesByCategory.length === 0 && (
             <EmptyState icon={PiggyBank} title="Nenhum gasto neste mês" description="Seus gastos por categoria aparecem aqui." />
           )}
-          {expensesByCategory.map(({ categoryId, amount, category }) => {
+          {expensesByCategory.map(({ categoryId, amount, paid, pending, category }) => {
             const Icon = getCategoryIcon(category?.name);
+            const color = category?.color ?? "#64748b";
+            const paidPct = maxCategoryAmount ? (paid / maxCategoryAmount) * 100 : 0;
+            const pendingPct = maxCategoryAmount ? (pending / maxCategoryAmount) * 100 : 0;
             return (
               <div key={categoryId} className="flex items-center gap-3">
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    background: `color-mix(in srgb, ${category?.color ?? "#64748b"} 18%, transparent)`,
-                    color: category?.color ?? "#64748b",
-                  }}
+                  style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
                 >
                   <Icon size={15} />
                 </span>
@@ -278,15 +303,18 @@ export function Dashboard() {
                     </span>
                     <span className="tabular-nums text-[var(--color-text-muted)]">{formatCurrency(amount)}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-black/5 dark:bg-white/10">
+                  <div className="relative h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                    <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${paidPct}%`, background: color }} />
                     <div
-                      className="h-1.5 rounded-full"
-                      style={{
-                        width: `${maxCategoryAmount ? (amount / maxCategoryAmount) * 100 : 0}%`,
-                        background: category?.color ?? "#64748b",
-                      }}
+                      className="absolute inset-y-0 rounded-full"
+                      style={{ left: `${paidPct}%`, width: `${pendingPct}%`, background: color, opacity: 0.35 }}
                     />
                   </div>
+                  {pending > 0 && (
+                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                      {paid > 0 ? `${formatCurrency(paid)} pago · ${formatCurrency(pending)} a pagar` : `${formatCurrency(pending)} a pagar`}
+                    </p>
+                  )}
                 </div>
               </div>
             );
@@ -298,16 +326,16 @@ export function Dashboard() {
         <div>
           <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Receitas por categoria</h2>
           <Card className="flex flex-col gap-3">
-            {incomeByCategory.map(({ categoryId, amount, category }) => {
+            {incomeByCategory.map(({ categoryId, amount, paid, pending, category }) => {
               const Icon = getCategoryIcon(category?.name);
+              const color = category?.color ?? "var(--color-income)";
+              const paidPct = maxIncomeCategoryAmount ? (paid / maxIncomeCategoryAmount) * 100 : 0;
+              const pendingPct = maxIncomeCategoryAmount ? (pending / maxIncomeCategoryAmount) * 100 : 0;
               return (
                 <div key={categoryId} className="flex items-center gap-3">
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      background: `color-mix(in srgb, ${category?.color ?? "var(--color-income)"} 18%, transparent)`,
-                      color: category?.color ?? "var(--color-income)",
-                    }}
+                    style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
                   >
                     <Icon size={15} />
                   </span>
@@ -316,15 +344,20 @@ export function Dashboard() {
                       <span className="text-[var(--color-text)]">{category?.name ?? "Sem categoria"}</span>
                       <span className="tabular-nums text-[var(--color-text-muted)]">{formatCurrency(amount)}</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-black/5 dark:bg-white/10">
+                    <div className="relative h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${paidPct}%`, background: color }} />
                       <div
-                        className="h-1.5 rounded-full"
-                        style={{
-                          width: `${maxIncomeCategoryAmount ? (amount / maxIncomeCategoryAmount) * 100 : 0}%`,
-                          background: category?.color ?? "var(--color-income)",
-                        }}
+                        className="absolute inset-y-0 rounded-full"
+                        style={{ left: `${paidPct}%`, width: `${pendingPct}%`, background: color, opacity: 0.35 }}
                       />
                     </div>
+                    {pending > 0 && (
+                      <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                        {paid > 0
+                          ? `${formatCurrency(paid)} recebido · ${formatCurrency(pending)} a receber`
+                          : `${formatCurrency(pending)} a receber`}
+                      </p>
+                    )}
                   </div>
                 </div>
               );

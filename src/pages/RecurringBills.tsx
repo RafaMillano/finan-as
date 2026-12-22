@@ -9,7 +9,7 @@ import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { EmptyState } from "@/components/EmptyState";
-import { formatCurrency, todayIso } from "@/lib/format";
+import { formatCurrency, formatCurrencyInput, parseCurrencyInput, todayIso } from "@/lib/format";
 import { currentYearMonth, installmentNumber } from "@/lib/month";
 import type { RecurringBill, TransactionKind } from "@/types/database";
 
@@ -125,7 +125,7 @@ export function RecurringBills() {
       kind: formKind,
       account_id: (form.get("account_id") as string) || null,
       category_id: (form.get("category_id") as string) || null,
-      estimated_amount: Number(String(form.get("estimated_amount")).replace(",", ".")) || 0,
+      estimated_amount: parseCurrencyInput(String(form.get("estimated_amount"))),
       due_day: Number(form.get("due_day")) || 1,
       total_installments: totalInstallments,
     };
@@ -206,7 +206,7 @@ export function RecurringBills() {
                 id="estimated_amount"
                 name="estimated_amount"
                 required
-                defaultValue={editingBill ? String(editingBill.estimated_amount).replace(".", ",") : undefined}
+                defaultValue={editingBill ? formatCurrencyInput(editingBill.estimated_amount) : undefined}
                 placeholder="0,00"
               />
             </div>
@@ -476,7 +476,7 @@ function PayForm({
   onCancel: () => void;
   onConfirm: (amount: number, paidOn: string) => Promise<void>;
 }) {
-  const [amount, setAmount] = useState(String(bill.estimated_amount).replace(".", ","));
+  const [amount, setAmount] = useState(formatCurrencyInput(bill.estimated_amount));
   const [paidOn, setPaidOn] = useState(todayIso());
   const [submitting, setSubmitting] = useState(false);
 
@@ -492,7 +492,7 @@ function PayForm({
           disabled={submitting}
           onClick={async () => {
             setSubmitting(true);
-            await onConfirm(Number(amount.replace(",", ".")) || 0, paidOn);
+            await onConfirm(parseCurrencyInput(amount), paidOn);
             setSubmitting(false);
           }}
         >
