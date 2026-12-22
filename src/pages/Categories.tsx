@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, Plus, Tag, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Plus, Tag, Trash2, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { useRecurringBills } from "@/contexts/RecurringBillsContext";
 import { Button } from "@/components/ui/Button";
@@ -65,7 +66,16 @@ export function Categories() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Categorias</h1>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/lancamentos"
+            aria-label="Voltar para Lançamentos"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <h1 className="text-lg font-semibold text-[var(--color-text)]">Categorias</h1>
+        </div>
         <Button
           variant="secondary"
           onClick={() => {

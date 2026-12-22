@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { DateField } from "@/components/ui/DateField";
+import { DueDayField } from "@/components/ui/DueDayField";
 import { CategorySelect } from "@/components/ui/CategorySelect";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { EmptyState } from "@/components/EmptyState";
@@ -389,6 +390,24 @@ export function Lancamentos() {
             )}
 
             <div>
+              <Label htmlFor="itemName">{isFixed ? "Nome" : "Descrição (opcional)"}</Label>
+              <Input
+                id="itemName"
+                required={isFixed}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={isFixed ? (kind === "income" ? "Ex: Aluguel recebido" : "Ex: Aluguel") : undefined}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="itemAmount">{isFixed ? "Valor estimado" : "Valor"}</Label>
+              <CurrencyInput id="itemAmount" required placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+
+            <CategorySelect id="itemCategory" kind={kind} value={categoryId} onChange={setCategoryId} />
+
+            <div>
               <Label htmlFor="itemAccount">{kind === "income" ? "Cai em (opcional)" : "Paga com (opcional)"}</Label>
               <Select id="itemAccount" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 <option value="">Sem conta</option>
@@ -400,24 +419,6 @@ export function Lancamentos() {
               </Select>
             </div>
 
-            <CategorySelect id="itemCategory" kind={kind} value={categoryId} onChange={setCategoryId} />
-
-            <div>
-              <Label htmlFor="itemAmount">{isFixed ? "Valor estimado" : "Valor"}</Label>
-              <CurrencyInput id="itemAmount" required placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </div>
-
-            <div>
-              <Label htmlFor="itemName">{isFixed ? "Nome" : "Descrição (opcional)"}</Label>
-              <Input
-                id="itemName"
-                required={isFixed}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={isFixed ? (kind === "income" ? "Ex: Aluguel recebido" : "Ex: Aluguel") : undefined}
-              />
-            </div>
-
             {!isFixed ? (
               <div>
                 <Label htmlFor="itemDate">Data</Label>
@@ -427,7 +428,7 @@ export function Lancamentos() {
               <>
                 <div>
                   <Label htmlFor="itemDueDay">Dia do vencimento</Label>
-                  <Input id="itemDueDay" type="number" min={1} max={31} required value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+                  <DueDayField id="itemDueDay" value={Number(dueDay) || 1} onChange={(d) => setDueDay(String(d))} />
                 </div>
 
                 <div>

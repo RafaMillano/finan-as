@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Input } from "@/components/ui/Field";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MONTH_NAMES, shiftMonth } from "@/lib/month";
 import { todayIso } from "@/lib/format";
 
 const WEEKDAY_LETTERS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -14,9 +15,15 @@ function shiftDay(iso: string, delta: number) {
   return d.toISOString().slice(0, 10);
 }
 
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+
 // Trilho de dias do mês que rola na horizontal — mais rápido de escolher no
 // celular do que abrir o calendário nativo toda vez. "Hoje"/"Ontem" cobrem o
-// caso mais comum; o campo de data ao lado serve pra pular pra outro mês.
+// caso mais comum; as setas ao lado do mês servem pra pular pra outro mês
+// (sem depender do calendário nativo do navegador, que varia de tamanho e
+// estourava a tela em telas estreitas).
 export function DateField({ id, value, onChange }: { id?: string; value: string; onChange: (iso: string) => void }) {
   const [year, month, day] = value.split("-").map(Number);
   const total = daysInMonth(year, month);
@@ -26,34 +33,56 @@ export function DateField({ id, value, onChange }: { id?: string; value: string;
     selectedRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [value]);
 
+  function changeMonth(delta: number) {
+    const shifted = shiftMonth(year, month, delta);
+    const clampedDay = Math.min(day, daysInMonth(shifted.year, shifted.month));
+    onChange(`${shifted.year}-${pad2(shifted.month)}-${pad2(clampedDay)}`);
+  }
+
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5 text-xs">
-        <button
-          type="button"
-          onClick={() => onChange(todayIso())}
-          className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 font-medium text-[var(--color-primary)]"
-        >
-          Hoje
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(shiftDay(todayIso(), -1))}
-          className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 font-medium text-[var(--color-primary)]"
-        >
-          Ontem
-        </button>
-        <Input
-          id={id}
-          type="date"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="ml-auto w-auto flex-none px-2 py-1 text-xs"
-        />
+    <div id={id} className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <div className="flex gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => onChange(todayIso())}
+            className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1 font-medium text-[var(--color-primary)]"
+          >
+            Hoje
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(shiftDay(todayIso(), -1))}
+            className="shrink-0 rounded-lg border border-[var(--color-border)] px-2.5 py-1 font-medium text-[var(--color-primary)]"
+          >
+            Ontem
+          </button>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 text-xs text-[var(--color-text-muted)]">
+          <button
+            type="button"
+            onClick={() => changeMonth(-1)}
+            aria-label="Mês anterior"
+            className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <span className="w-20 text-center font-medium text-[var(--color-text)]">
+            {MONTH_NAMES[month - 1].slice(0, 3)}/{year}
+          </span>
+          <button
+            type="button"
+            onClick={() => changeMonth(1)}
+            aria-label="Próximo mês"
+            className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
       </div>
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1">
         {Array.from({ length: total }, (_, i) => i + 1).map((d) => {
-          const iso = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          const iso = `${year}-${pad2(month)}-${pad2(d)}`;
           const isSelected = d === day;
           const weekday = WEEKDAY_LETTERS[new Date(year, month - 1, d).getDay()];
           return (

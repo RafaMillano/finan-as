@@ -20,7 +20,7 @@ export function Layout() {
   const { theme, toggle: toggleTheme } = useTheme();
 
   return (
-    <div className="mx-auto flex min-h-full max-w-lg flex-col">
+    <div className="mx-auto flex min-h-full max-w-lg flex-col overflow-x-hidden">
       <header className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
         <div className="flex items-center gap-2.5">
           <LogoMark size={30} />
