@@ -10,13 +10,19 @@ interface RecurringBillsContextValue {
   payments: BillPayment[];
   refresh: () => Promise<void>;
   createBill: (
-    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<
+      RecurringBill,
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+    > & {
       total_installments?: number | null;
     },
   ) => Promise<{ error: string | null; bill?: RecurringBill }>;
   updateBill: (
     id: string,
-    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<
+      RecurringBill,
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+    > & {
       total_installments?: number | null;
     },
   ) => Promise<{ error: string | null }>;
@@ -62,7 +68,10 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   async function createBill(
-    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<
+      RecurringBill,
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+    > & {
       total_installments?: number | null;
     },
   ) {
@@ -79,7 +88,10 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
 
   async function updateBill(
     id: string,
-    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<
+      RecurringBill,
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+    > & {
       total_installments?: number | null;
     },
   ) {

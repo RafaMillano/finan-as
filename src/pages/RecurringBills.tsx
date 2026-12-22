@@ -10,8 +10,24 @@ import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency, formatCurrencyInput, parseCurrencyInput, todayIso } from "@/lib/format";
-import { currentYearMonth, installmentNumber } from "@/lib/month";
-import type { RecurringBill, TransactionKind } from "@/types/database";
+import { currentYearMonth, installmentNumber, monthKey, MONTH_NAMES, shiftMonth } from "@/lib/month";
+import type { BillPayment, RecurringBill, TransactionKind } from "@/types/database";
+
+// Lista mês a mês de uma conta parcelada/única, pra mostrar quais parcelas já
+// foram pagas e deixar pular direto pro mês de qualquer uma delas.
+function installmentSchedule(bill: RecurringBill, payments: BillPayment[]) {
+  const total = bill.total_installments ?? 1;
+  const paidSet = new Set(payments.filter((p) => p.recurring_bill_id === bill.id).map((p) => monthKey(p.year, p.month)));
+  const { year: curYear, month: curMonth } = currentYearMonth();
+  const todayKey = monthKey(curYear, curMonth);
+  const items: { num: number; year: number; month: number; paid: boolean; isPast: boolean }[] = [];
+  for (let n = 1; n <= total; n++) {
+    const { year, month } = shiftMonth(bill.start_year, bill.start_month, n - 1);
+    const key = monthKey(year, month);
+    items.push({ num: n, year, month, paid: paidSet.has(key), isPast: key < todayKey });
+  }
+  return items;
+}
 
 export function RecurringBills() {
   const { member } = useFamily();
@@ -23,9 +39,11 @@ export function RecurringBills() {
   const [formKind, setFormKind] = useState<TransactionKind>("expense");
   const [recurrence, setRecurrence] = useState<"mensal" | "parcelada" | "unica">("mensal");
   const [installmentsCount, setInstallmentsCount] = useState("");
+  const [startMonthInput, setStartMonthInput] = useState("");
   const [alreadyPaid, setAlreadyPaid] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [payingBillId, setPayingBillId] = useState<string | null>(null);
+  const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null);
 
   const myAccounts = accounts.filter((a) => a.owner_id === member?.id);
   const categoriesForKind = categories.filter((c) => c.kind === formKind);
@@ -80,6 +98,7 @@ export function RecurringBills() {
     setFormKind("expense");
     setRecurrence("mensal");
     setInstallmentsCount("");
+    setStartMonthInput(monthKey(year, month));
     setAlreadyPaid(false);
     setFormError(null);
     setShowForm(true);
@@ -98,6 +117,7 @@ export function RecurringBills() {
       setRecurrence("mensal");
       setInstallmentsCount("");
     }
+    setStartMonthInput(monthKey(bill.start_year, bill.start_month));
     setAlreadyPaid(false);
     setFormError(null);
     setShowForm(true);
@@ -119,6 +139,14 @@ export function RecurringBills() {
       totalInstallments = n;
     }
 
+    const [startYearStr, startMonthStr] = startMonthInput.split("-");
+    const startYear = Number(startYearStr);
+    const startMonth = Number(startMonthStr);
+    if (!startYear || !startMonth) {
+      setFormError("Escolha o mês de início.");
+      return;
+    }
+
     const form = new FormData(formEl);
     const payload = {
       name: String(form.get("name")),
@@ -128,6 +156,8 @@ export function RecurringBills() {
       estimated_amount: parseCurrencyInput(String(form.get("estimated_amount"))),
       due_day: Number(form.get("due_day")) || 1,
       total_installments: totalInstallments,
+      start_year: startYear,
+      start_month: startMonth,
     };
 
     if (editingBill) {
@@ -144,8 +174,8 @@ export function RecurringBills() {
       }
       if (alreadyPaid && result.bill) {
         await markPaid(result.bill, {
-          year: curYear,
-          month: curMonth,
+          year: startYear,
+          month: startMonth,
           amount: payload.estimated_amount,
           account_id: payload.account_id,
           paid_on: todayIso(),
@@ -253,6 +283,43 @@ export function RecurringBills() {
                   onChange={(e) => setInstallmentsCount(e.target.value)}
                 />
               )}
+            </div>
+
+            <div>
+              <Label htmlFor="start_month">Começa em</Label>
+              <Input
+                id="start_month"
+                type="month"
+                required
+                value={startMonthInput}
+                onChange={(e) => setStartMonthInput(e.target.value)}
+              />
+              <div className="mt-1.5 flex items-center justify-between">
+                <p className="text-[11px] text-[var(--color-text-muted)]">
+                  {startMonthInput && /^\d{4}-\d{2}$/.test(startMonthInput)
+                    ? `1ª vez em ${MONTH_NAMES[Number(startMonthInput.slice(5, 7)) - 1]}/${startMonthInput.slice(0, 4)}`
+                    : "Escolha o mês da primeira cobrança"}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="text-[11px] font-medium text-[var(--color-primary)]"
+                    onClick={() => setStartMonthInput(monthKey(year, month))}
+                  >
+                    Este mês
+                  </button>
+                  <button
+                    type="button"
+                    className="text-[11px] font-medium text-[var(--color-primary)]"
+                    onClick={() => {
+                      const next = shiftMonth(year, month, 1);
+                      setStartMonthInput(monthKey(next.year, next.month));
+                    }}
+                  >
+                    Mês que vem
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div>
@@ -377,7 +444,18 @@ export function RecurringBills() {
                   <p className="text-sm font-medium text-[var(--color-text)]">{bill.name}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">
                     Vence dia {bill.due_day} · {formatCurrency(bill.estimated_amount)}
-                    {bill.total_installments ? ` · Parcela ${installment}/${bill.total_installments}` : ""}
+                    {bill.total_installments && bill.total_installments > 1 ? (
+                      <>
+                        {" · "}
+                        <button
+                          type="button"
+                          className="underline decoration-dotted hover:text-[var(--color-primary)]"
+                          onClick={() => setExpandedScheduleId((cur) => (cur === bill.id ? null : bill.id))}
+                        >
+                          Parcela {installment}/{bill.total_installments}
+                        </button>
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -393,6 +471,40 @@ export function RecurringBills() {
                   <StatusBadge paid={!!payment} overdue={overdue} isIncome={isIncome} />
                 </div>
               </div>
+
+              {expandedScheduleId === bill.id && bill.total_installments && bill.total_installments > 1 && (
+                <div className="flex flex-wrap gap-1.5 border-t border-[var(--color-border)] pt-3">
+                  {installmentSchedule(bill, payments).map((item) => {
+                    const isViewed = item.year === year && item.month === month;
+                    const missed = !item.paid && item.isPast;
+                    return (
+                      <button
+                        key={item.num}
+                        type="button"
+                        onClick={() => setViewedMonth({ year: item.year, month: item.month })}
+                        title={`${MONTH_NAMES[item.month - 1]}/${item.year}`}
+                        className="flex h-7 w-10 flex-col items-center justify-center rounded-lg border text-[10px] font-medium transition"
+                        style={{
+                          borderColor: isViewed ? "var(--color-primary)" : "var(--color-border)",
+                          background: item.paid
+                            ? "color-mix(in srgb, var(--color-income) 18%, transparent)"
+                            : missed
+                              ? "color-mix(in srgb, var(--color-expense) 15%, transparent)"
+                              : "transparent",
+                          color: item.paid
+                            ? "var(--color-income)"
+                            : missed
+                              ? "var(--color-expense)"
+                              : "var(--color-text-muted)",
+                        }}
+                      >
+                        <span>{item.num}</span>
+                        <span className="text-[8px] opacity-80">{MONTH_NAMES[item.month - 1].slice(0, 3)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {payment ? (
                 <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)]">
