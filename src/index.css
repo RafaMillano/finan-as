@@ -57,3 +57,14 @@ body {
 * {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* iOS dá zoom automático ao focar um campo com fonte menor que 16px — por
+   isso o app às vezes "pula" de tamanho ao abrir um teclado. Trava em 16px
+   só no celular; no computador os campos continuam no tamanho de sempre. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
