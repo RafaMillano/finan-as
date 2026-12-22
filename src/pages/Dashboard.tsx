@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, PiggyBank, Receipt, Wallet } from "lucide-react";
+import { AlertTriangle, BarChart3, CalendarClock, PiggyBank, Receipt, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
@@ -10,46 +10,12 @@ import { MonthNavigator } from "@/components/MonthNavigator";
 import { QuickCapture } from "@/components/QuickCapture";
 import { EmptyState } from "@/components/EmptyState";
 import { AiInsightCard } from "@/components/AiInsightCard";
+import { CategoryBreakdownCard } from "@/components/CategoryBreakdownCard";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { getCategoryIcon } from "@/lib/category-icon";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/account-icon";
-import { currentYearMonth, monthKey as toMonthKey, shiftMonth, installmentNumber } from "@/lib/month";
-import type { Category, RecurringBill, Transaction, TransactionKind } from "@/types/database";
-
-// Soma o que já foi pago/recebido (lançamentos) com o que ainda está previsto
-// (contas fixas do mês que ainda não foram marcadas), por categoria — assim
-// uma conta fixa categorizada aparece aqui mesmo antes de ser paga.
-function categoryBreakdown(
-  kind: TransactionKind,
-  monthTransactions: Transaction[],
-  unpaidBills: RecurringBill[],
-  categoryName: (id: string | null) => Category | undefined,
-) {
-  const totals = new Map<string, { paid: number; pending: number }>();
-  for (const t of monthTransactions) {
-    if (t.kind !== kind) continue;
-    const key = t.category_id ?? "sem-categoria";
-    const entry = totals.get(key) ?? { paid: 0, pending: 0 };
-    entry.paid += t.amount;
-    totals.set(key, entry);
-  }
-  for (const bill of unpaidBills) {
-    if (bill.kind !== kind) continue;
-    const key = bill.category_id ?? "sem-categoria";
-    const entry = totals.get(key) ?? { paid: 0, pending: 0 };
-    entry.pending += bill.estimated_amount;
-    totals.set(key, entry);
-  }
-  return [...totals.entries()]
-    .map(([categoryId, { paid, pending }]) => ({
-      categoryId,
-      paid,
-      pending,
-      amount: paid + pending,
-      category: categoryId === "sem-categoria" ? undefined : categoryName(categoryId),
-    }))
-    .sort((a, b) => b.amount - a.amount);
-}
+import { currentYearMonth, monthKey as toMonthKey, shiftMonth } from "@/lib/month";
+import { unpaidBillsForMonth } from "@/lib/recurring-bills";
+import { categoryBreakdown } from "@/lib/category-breakdown";
 
 export function Dashboard() {
   const { members } = useFamily();
@@ -73,14 +39,10 @@ export function Dashboard() {
 
   // Contas fixas que valem para o mês em tela (pela regra de parcelas) e que
   // ainda não foram marcadas como pagas/recebidas nesse mês.
-  const unpaidBillsThisMonth = useMemo(() => {
-    return bills
-      .filter((bill) => {
-        const installment = installmentNumber(bill.start_year, bill.start_month, year, month);
-        return installment >= 1 && (!bill.total_installments || installment <= bill.total_installments);
-      })
-      .filter((bill) => !payments.some((p) => p.recurring_bill_id === bill.id && p.year === year && p.month === month));
-  }, [bills, payments, year, month]);
+  const unpaidBillsThisMonth = useMemo(
+    () => unpaidBillsForMonth(bills, payments, year, month),
+    [bills, payments, year, month],
+  );
 
   const expensesByCategory = useMemo(
     () => categoryBreakdown("expense", monthTransactions, unpaidBillsThisMonth, categoryName),
@@ -94,8 +56,6 @@ export function Dashboard() {
 
   const monthIncome = monthTransactions.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0);
   const monthExpense = monthTransactions.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0);
-  const maxCategoryAmount = expensesByCategory[0]?.amount ?? 0;
-  const maxIncomeCategoryAmount = incomeByCategory[0]?.amount ?? 0;
 
   const previousMonth = useMemo(() => {
     const { year: y, month: m } = shiftMonth(year, month, -1);
@@ -273,96 +233,32 @@ export function Dashboard() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Gastos por categoria</h2>
-        <Card className="flex flex-col gap-3">
-          {expensesByCategory.length === 0 && (
-            <EmptyState icon={PiggyBank} title="Nenhum gasto neste mês" description="Seus gastos por categoria aparecem aqui." />
-          )}
-          {expensesByCategory.map(({ categoryId, amount, paid, pending, category }) => {
-            const Icon = getCategoryIcon(category?.name);
-            const color = category?.color ?? "#64748b";
-            const paidPct = maxCategoryAmount ? (paid / maxCategoryAmount) * 100 : 0;
-            const pendingPct = maxCategoryAmount ? (pending / maxCategoryAmount) * 100 : 0;
-            return (
-              <div key={categoryId} className="flex items-center gap-3">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                  style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
-                >
-                  <Icon size={15} />
-                </span>
-                <div className="flex-1">
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 text-[var(--color-text)]">
-                      {category?.name ?? "Sem categoria"}
-                      {overspendByCategory.has(categoryId) && (
-                        <span className="flex items-center gap-0.5 rounded-full bg-[color-mix(in_srgb,var(--color-expense)_15%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-expense)]">
-                          <AlertTriangle size={9} /> {overspendByCategory.get(categoryId)}% acima da média
-                        </span>
-                      )}
-                    </span>
-                    <span className="tabular-nums text-[var(--color-text-muted)]">{formatCurrency(amount)}</span>
-                  </div>
-                  <div className="relative h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                    <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${paidPct}%`, background: color }} />
-                    <div
-                      className="absolute inset-y-0 rounded-full"
-                      style={{ left: `${paidPct}%`, width: `${pendingPct}%`, background: color, opacity: 0.35 }}
-                    />
-                  </div>
-                  {pending > 0 && (
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                      {paid > 0 ? `${formatCurrency(paid)} pago · ${formatCurrency(pending)} a pagar` : `${formatCurrency(pending)} a pagar`}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[var(--color-text)]">Gastos por categoria</h2>
+          <Link to="/relatorios" className="flex items-center gap-1 text-xs font-medium text-[var(--color-primary)]">
+            <BarChart3 size={13} /> Ver relatórios
+          </Link>
+        </div>
+        <CategoryBreakdownCard
+          rows={expensesByCategory}
+          kind="expense"
+          emptyIcon={PiggyBank}
+          emptyTitle="Nenhum gasto neste mês"
+          emptyDescription="Seus gastos por categoria aparecem aqui."
+          overspendByCategory={overspendByCategory}
+        />
       </div>
 
       {incomeByCategory.length > 0 && (
         <div>
           <h2 className="mb-2 text-sm font-semibold text-[var(--color-text)]">Receitas por categoria</h2>
-          <Card className="flex flex-col gap-3">
-            {incomeByCategory.map(({ categoryId, amount, paid, pending, category }) => {
-              const Icon = getCategoryIcon(category?.name);
-              const color = category?.color ?? "var(--color-income)";
-              const paidPct = maxIncomeCategoryAmount ? (paid / maxIncomeCategoryAmount) * 100 : 0;
-              const pendingPct = maxIncomeCategoryAmount ? (pending / maxIncomeCategoryAmount) * 100 : 0;
-              return (
-                <div key={categoryId} className="flex items-center gap-3">
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                    style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
-                  >
-                    <Icon size={15} />
-                  </span>
-                  <div className="flex-1">
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-[var(--color-text)]">{category?.name ?? "Sem categoria"}</span>
-                      <span className="tabular-nums text-[var(--color-text-muted)]">{formatCurrency(amount)}</span>
-                    </div>
-                    <div className="relative h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${paidPct}%`, background: color }} />
-                      <div
-                        className="absolute inset-y-0 rounded-full"
-                        style={{ left: `${paidPct}%`, width: `${pendingPct}%`, background: color, opacity: 0.35 }}
-                      />
-                    </div>
-                    {pending > 0 && (
-                      <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                        {paid > 0
-                          ? `${formatCurrency(paid)} recebido · ${formatCurrency(pending)} a receber`
-                          : `${formatCurrency(pending)} a receber`}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </Card>
+          <CategoryBreakdownCard
+            rows={incomeByCategory}
+            kind="income"
+            emptyIcon={PiggyBank}
+            emptyTitle=""
+            emptyDescription=""
+          />
         </div>
       )}
 

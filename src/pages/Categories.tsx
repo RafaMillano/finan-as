@@ -1,16 +1,19 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Check, Plus, Tag, Trash2, X } from "lucide-react";
 import { useFinanceData } from "@/contexts/FinanceDataContext";
+import { useRecurringBills } from "@/contexts/RecurringBillsContext";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Field";
 import { EmptyState } from "@/components/EmptyState";
+import { formatCurrency } from "@/lib/format";
 import type { Category, TransactionKind } from "@/types/database";
 
 const PALETTE = ["#0f766e", "#7c3aed", "#dc2626", "#0891b2", "#d97706", "#65a30d", "#db2777", "#4338ca"];
 
 export function Categories() {
-  const { categories, createCategory, updateCategory, deleteCategory } = useFinanceData();
+  const { categories, transactions, createCategory, updateCategory, deleteCategory } = useFinanceData();
+  const { bills } = useRecurringBills();
   const [showForm, setShowForm] = useState(false);
   const [kind, setKind] = useState<TransactionKind>("expense");
   const [name, setName] = useState("");
@@ -19,6 +22,26 @@ export function Categories() {
 
   const expenseCategories = categories.filter((c) => c.kind === "expense");
   const incomeCategories = categories.filter((c) => c.kind === "income");
+
+  // Total de todos os tempos (não só do mês) — pra uma categoria nunca parecer
+  // "sumida" só porque o uso dela foi num mês diferente do que você está vendo.
+  const usageByCategory = useMemo(() => {
+    const map = new Map<string, { amount: number; count: number; bills: number }>();
+    for (const t of transactions) {
+      if (!t.category_id) continue;
+      const entry = map.get(t.category_id) ?? { amount: 0, count: 0, bills: 0 };
+      entry.amount += t.amount;
+      entry.count += 1;
+      map.set(t.category_id, entry);
+    }
+    for (const b of bills) {
+      if (!b.category_id) continue;
+      const entry = map.get(b.category_id) ?? { amount: 0, count: 0, bills: 0 };
+      entry.bills += 1;
+      map.set(b.category_id, entry);
+    }
+    return map;
+  }, [transactions, bills]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -100,7 +123,13 @@ export function Categories() {
         <section className="flex flex-col gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Despesas</h2>
           {expenseCategories.map((c) => (
-            <CategoryRow key={c.id} category={c} onSave={updateCategory} onDelete={deleteCategory} />
+            <CategoryRow
+              key={c.id}
+              category={c}
+              usage={usageByCategory.get(c.id)}
+              onSave={updateCategory}
+              onDelete={deleteCategory}
+            />
           ))}
         </section>
       )}
@@ -109,7 +138,13 @@ export function Categories() {
         <section className="flex flex-col gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Receitas</h2>
           {incomeCategories.map((c) => (
-            <CategoryRow key={c.id} category={c} onSave={updateCategory} onDelete={deleteCategory} />
+            <CategoryRow
+              key={c.id}
+              category={c}
+              usage={usageByCategory.get(c.id)}
+              onSave={updateCategory}
+              onDelete={deleteCategory}
+            />
           ))}
         </section>
       )}
@@ -119,10 +154,12 @@ export function Categories() {
 
 function CategoryRow({
   category,
+  usage,
   onSave,
   onDelete,
 }: {
   category: Category;
+  usage?: { amount: number; count: number; bills: number };
   onSave: (id: string, input: Pick<Category, "name" | "color">) => Promise<{ error: string | null }>;
   onDelete: (id: string) => Promise<{ error: string | null }>;
 }) {
@@ -138,29 +175,37 @@ function CategoryRow({
     if (!result.error) setEditing(false);
   }
 
+  const parts: string[] = [];
+  if (usage?.count) parts.push(`${formatCurrency(usage.amount)} · ${usage.count} lançamento${usage.count > 1 ? "s" : ""}`);
+  if (usage?.bills) parts.push(`${usage.bills} conta${usage.bills > 1 ? "s" : ""} fixa${usage.bills > 1 ? "s" : ""}`);
+  const usageLabel = parts.length > 0 ? parts.join(" · ") : "Nenhum lançamento ainda";
+
   return (
     <Card className="flex items-center justify-between py-2.5">
       <div className="flex items-center gap-2.5">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
-        {editing ? (
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") save();
-              if (e.key === "Escape") {
-                setName(category.name);
-                setEditing(false);
-              }
-            }}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary)]"
-          />
-        ) : (
-          <button className="text-sm text-[var(--color-text)]" onClick={() => setEditing(true)}>
-            {category.name}
-          </button>
-        )}
+        <div>
+          {editing ? (
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") save();
+                if (e.key === "Escape") {
+                  setName(category.name);
+                  setEditing(false);
+                }
+              }}
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-primary)]"
+            />
+          ) : (
+            <button className="text-sm text-[var(--color-text)]" onClick={() => setEditing(true)}>
+              {category.name}
+            </button>
+          )}
+          {!editing && <p className="text-xs text-[var(--color-text-muted)]">{usageLabel}</p>}
+        </div>
       </div>
       <div className="flex items-center gap-3">
         {editing ? (

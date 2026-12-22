@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
+import { DateField } from "@/components/ui/DateField";
+import { CategorySelect } from "@/components/ui/CategorySelect";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency, formatCurrencyInput, formatDate, parseCurrencyInput, todayIso } from "@/lib/format";
 import type { Transaction, TransactionKind } from "@/types/database";
@@ -31,7 +33,6 @@ export function Transactions() {
     return (id: string) => map.get(id) ?? "—";
   }, [members]);
 
-  const categoriesForKind = categories.filter((c) => c.kind === kind);
   const myAccounts = accounts.filter((a) => a.owner_id === member?.id);
 
   const visibleTransactions = useMemo(() => {
@@ -166,17 +167,7 @@ export function Transactions() {
               </Select>
             </div>
 
-            <div>
-              <Label htmlFor="txCategory">Categoria</Label>
-              <Select id="txCategory" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Sem categoria</option>
-                {categoriesForKind.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <CategorySelect id="txCategory" kind={kind} value={categoryId} onChange={setCategoryId} />
 
             <div>
               <Label htmlFor="txAmount">Valor</Label>
@@ -196,13 +187,7 @@ export function Transactions() {
 
             <div>
               <Label htmlFor="txDate">Data</Label>
-              <Input
-                id="txDate"
-                type="date"
-                required
-                value={occurredOn}
-                onChange={(e) => setOccurredOn(e.target.value)}
-              />
+              <DateField id="txDate" value={occurredOn} onChange={setOccurredOn} />
             </div>
 
             {error && <p className="text-sm text-[var(--color-expense)]">{error}</p>}

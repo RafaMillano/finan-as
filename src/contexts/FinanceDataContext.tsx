@@ -25,7 +25,9 @@ interface FinanceDataContextValue {
     input: Pick<Transaction, "account_id" | "category_id" | "kind" | "amount" | "description" | "occurred_on">,
   ) => Promise<{ error: string | null }>;
   deleteTransaction: (id: string) => Promise<{ error: string | null }>;
-  createCategory: (input: Pick<Category, "name" | "kind" | "color">) => Promise<{ error: string | null }>;
+  createCategory: (
+    input: Pick<Category, "name" | "kind" | "color">,
+  ) => Promise<{ error: string | null; category?: Category }>;
   updateCategory: (id: string, input: Pick<Category, "name" | "color">) => Promise<{ error: string | null }>;
   deleteCategory: (id: string) => Promise<{ error: string | null }>;
 }
@@ -126,10 +128,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   async function createCategory(input: Pick<Category, "name" | "kind" | "color">) {
     if (!family) return { error: "Sem família ativa" };
-    const { error } = await supabase.from("categories").insert({ ...input, family_id: family.id });
+    const { data, error } = await supabase
+      .from("categories")
+      .insert({ ...input, family_id: family.id })
+      .select("*")
+      .single();
     if (error) return { error: error.message };
     await refresh();
-    return { error: null };
+    return { error: null, category: data ?? undefined };
   }
 
   async function updateCategory(id: string, input: Pick<Category, "name" | "color">) {

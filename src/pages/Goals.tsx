@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
+import { DateField } from "@/components/ui/DateField";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency, parseCurrencyInput, todayIso } from "@/lib/format";
 import type { Goal, GoalContributionKind } from "@/types/database";
@@ -176,10 +177,8 @@ function ContributionForm({
       <p className="text-xs font-medium text-[var(--color-text-muted)]">
         {kind === "deposito" ? "Quanto você quer guardar?" : "Quanto você quer resgatar?"}
       </p>
-      <div className="flex gap-2">
-        <CurrencyInput autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} className="flex-1" />
-        <Input value={occurredOn} onChange={(e) => setOccurredOn(e.target.value)} type="date" className="flex-1" />
-      </div>
+      <CurrencyInput autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <DateField value={occurredOn} onChange={setOccurredOn} />
       <div className="flex gap-2">
         <Button
           className="flex-1"

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
+import { DateField } from "@/components/ui/DateField";
+import { CategorySelect } from "@/components/ui/CategorySelect";
 import { MonthNavigator } from "@/components/MonthNavigator";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency, formatCurrencyInput, parseCurrencyInput, todayIso } from "@/lib/format";
@@ -31,12 +33,13 @@ function installmentSchedule(bill: RecurringBill, payments: BillPayment[]) {
 
 export function RecurringBills() {
   const { member } = useFamily();
-  const { accounts, categories } = useFinanceData();
+  const { accounts } = useFinanceData();
   const { loading, bills, payments, createBill, updateBill, deactivateBill, markPaid, undoPayment } = useRecurringBills();
   const [{ year, month }, setViewedMonth] = useState(currentYearMonth());
   const [showForm, setShowForm] = useState(false);
   const [editingBill, setEditingBill] = useState<RecurringBill | null>(null);
   const [formKind, setFormKind] = useState<TransactionKind>("expense");
+  const [categoryId, setCategoryId] = useState("");
   const [recurrence, setRecurrence] = useState<"mensal" | "parcelada" | "unica">("mensal");
   const [installmentsCount, setInstallmentsCount] = useState("");
   const [startMonthInput, setStartMonthInput] = useState("");
@@ -46,7 +49,6 @@ export function RecurringBills() {
   const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null);
 
   const myAccounts = accounts.filter((a) => a.owner_id === member?.id);
-  const categoriesForKind = categories.filter((c) => c.kind === formKind);
 
   const paymentFor = useMemo(() => {
     const map = new Map(payments.map((p) => [`${p.recurring_bill_id}-${p.year}-${p.month}`, p]));
@@ -96,6 +98,7 @@ export function RecurringBills() {
     }
     setEditingBill(null);
     setFormKind("expense");
+    setCategoryId("");
     setRecurrence("mensal");
     setInstallmentsCount("");
     setStartMonthInput(monthKey(year, month));
@@ -107,6 +110,7 @@ export function RecurringBills() {
   function openEdit(bill: RecurringBill) {
     setEditingBill(bill);
     setFormKind(bill.kind);
+    setCategoryId(bill.category_id ?? "");
     if (bill.total_installments === 1) {
       setRecurrence("unica");
       setInstallmentsCount("");
@@ -152,7 +156,7 @@ export function RecurringBills() {
       name: String(form.get("name")),
       kind: formKind,
       account_id: (form.get("account_id") as string) || null,
-      category_id: (form.get("category_id") as string) || null,
+      category_id: categoryId || null,
       estimated_amount: parseCurrencyInput(String(form.get("estimated_amount"))),
       due_day: Number(form.get("due_day")) || 1,
       total_installments: totalInstallments,
@@ -187,6 +191,7 @@ export function RecurringBills() {
     setShowForm(false);
     setEditingBill(null);
     setFormKind("expense");
+    setCategoryId("");
     setRecurrence("mensal");
     setInstallmentsCount("");
     setAlreadyPaid(false);
@@ -208,14 +213,20 @@ export function RecurringBills() {
               <button
                 type="button"
                 className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "expense" ? "bg-[var(--color-expense)] text-white" : "text-[var(--color-text-muted)]"}`}
-                onClick={() => setFormKind("expense")}
+                onClick={() => {
+                  setFormKind("expense");
+                  setCategoryId("");
+                }}
               >
                 Despesa (pago)
               </button>
               <button
                 type="button"
                 className={`flex-1 rounded-lg py-1.5 font-medium transition ${formKind === "income" ? "bg-[var(--color-income)] text-white" : "text-[var(--color-text-muted)]"}`}
-                onClick={() => setFormKind("income")}
+                onClick={() => {
+                  setFormKind("income");
+                  setCategoryId("");
+                }}
               >
                 Receita (recebido)
               </button>
@@ -333,17 +344,7 @@ export function RecurringBills() {
                 ))}
               </Select>
             </div>
-            <div>
-              <Label htmlFor="category_id">Categoria</Label>
-              <Select id="category_id" name="category_id" defaultValue={editingBill?.category_id ?? ""}>
-                <option value="">Sem categoria</option>
-                {categoriesForKind.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <CategorySelect id="category_id" kind={formKind} value={categoryId} onChange={setCategoryId} />
 
             {!editingBill && (
               <label className="flex items-center gap-2 text-sm text-[var(--color-text)]">
@@ -594,10 +595,8 @@ function PayForm({
 
   return (
     <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-3">
-      <div className="flex gap-2">
-        <CurrencyInput value={amount} onChange={(e) => setAmount(e.target.value)} className="flex-1" />
-        <Input value={paidOn} onChange={(e) => setPaidOn(e.target.value)} type="date" className="flex-1" />
-      </div>
+      <CurrencyInput value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <DateField value={paidOn} onChange={setPaidOn} />
       <div className="flex gap-2">
         <Button
           className="flex-1"
