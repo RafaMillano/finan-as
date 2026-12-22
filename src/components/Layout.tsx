@@ -1,7 +1,8 @@
-import { CalendarClock, LayoutGrid, ListTree, Shield, Sparkles, UserPlus, Wallet, LogOut } from "lucide-react";
+import { CalendarClock, LayoutGrid, ListTree, Moon, Shield, Sparkles, Sun, UserPlus, Wallet, LogOut } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
+import { useTheme } from "@/hooks/useTheme";
 import { LogoMark } from "@/components/Logo";
 import { cn } from "@/lib/cn";
 
@@ -16,6 +17,7 @@ const navItems = [
 export function Layout() {
   const { signOut } = useAuth();
   const { family, member } = useFamily();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   return (
     <div className="mx-auto flex min-h-full max-w-lg flex-col">
@@ -28,6 +30,13 @@ export function Layout() {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Mudar para tema claro" : "Mudar para tema escuro"}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10"
+          >
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
           <NavLink
             to="/convidar"
             aria-label="Convidar"

@@ -5,6 +5,7 @@ import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency, formatDate, todayIso } from "@/lib/format";
 import type { TransactionKind } from "@/types/database";
@@ -128,9 +129,8 @@ export function Transactions() {
 
               <div>
                 <Label htmlFor="txAmount">Valor</Label>
-                <Input
+                <CurrencyInput
                   id="txAmount"
-                  inputMode="decimal"
                   required
                   placeholder="0,00"
                   value={amount}

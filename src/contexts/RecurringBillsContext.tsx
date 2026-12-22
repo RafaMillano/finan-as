@@ -10,7 +10,7 @@ interface RecurringBillsContextValue {
   payments: BillPayment[];
   refresh: () => Promise<void>;
   createBill: (
-    input: Pick<RecurringBill, "name" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
       total_installments?: number | null;
     },
   ) => Promise<{ error: string | null }>;
@@ -56,7 +56,7 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   async function createBill(
-    input: Pick<RecurringBill, "name" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
+    input: Pick<RecurringBill, "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day"> & {
       total_installments?: number | null;
     },
   ) {
@@ -87,7 +87,7 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
         account_id: input.account_id,
         category_id: bill.category_id,
         member_id: member.id,
-        kind: "expense",
+        kind: bill.kind,
         amount: input.amount,
         description: bill.name,
         occurred_on: input.paid_on,

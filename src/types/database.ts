@@ -59,6 +59,7 @@ export interface RecurringBill {
   account_id: string;
   category_id: string | null;
   name: string;
+  kind: TransactionKind;
   estimated_amount: number;
   due_day: number;
   total_installments: number | null;

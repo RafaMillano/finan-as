@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
 import { useMfaStatus } from "@/hooks/useMfaStatus";
+import { useTheme } from "@/hooks/useTheme";
 import { MfaChallengeScreen } from "@/components/MfaChallengeScreen";
 import { Layout } from "@/components/Layout";
 import { Login } from "@/pages/Login";
@@ -26,6 +27,7 @@ export default function App() {
   const { user, loading: authLoading } = useAuth();
   const { family, loading: familyLoading, refresh: refreshFamily } = useFamily();
   const { status: mfaStatus, recheck: recheckMfa } = useMfaStatus();
+  useTheme(); // aplica o tema (claro/escuro/salvo) mesmo antes do login
 
   if (authLoading) return <FullPageMessage text="Carregando..." />;
 

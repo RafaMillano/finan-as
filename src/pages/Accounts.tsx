@@ -5,6 +5,7 @@ import { useFinanceData } from "@/contexts/FinanceDataContext";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Field";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { EmptyState } from "@/components/EmptyState";
 import { formatCurrency } from "@/lib/format";
 import { ACCOUNT_TYPE_ICONS } from "@/lib/account-icon";
@@ -76,9 +77,8 @@ export function Accounts() {
             </div>
             <div>
               <Label htmlFor="initialBalance">Saldo inicial</Label>
-              <Input
+              <CurrencyInput
                 id="initialBalance"
-                inputMode="decimal"
                 value={initialBalance}
                 onChange={(e) => setInitialBalance(e.target.value)}
               />
