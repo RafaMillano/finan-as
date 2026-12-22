@@ -65,6 +65,7 @@ export interface RecurringBill {
   estimated_amount: number;
   due_day: number;
   total_installments: number | null;
+  interval_months: number;
   start_year: number;
   start_month: number;
   active: boolean;

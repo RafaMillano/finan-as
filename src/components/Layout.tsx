@@ -1,4 +1,4 @@
-import { BarChart3, CalendarClock, LayoutGrid, ListTree, Moon, Shield, Sparkles, Sun, UserPlus, Wallet, LogOut } from "lucide-react";
+import { BarChart3, LayoutGrid, ListTree, Moon, Shield, Sparkles, Sun, UserPlus, Wallet, LogOut } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
@@ -9,9 +9,8 @@ import { cn } from "@/lib/cn";
 const navItems = [
   { to: "/", label: "Painel", icon: LayoutGrid, end: true },
   { to: "/lancamentos", label: "Lançamentos", icon: ListTree, end: false },
-  { to: "/fixas", label: "Fixas", icon: CalendarClock, end: false },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3, end: false },
-  { to: "/assistente", label: "IA", icon: Sparkles, end: false },
+  { to: "/assistente", label: "Assistente", icon: Sparkles, end: false },
   { to: "/contas", label: "Contas", icon: Wallet, end: false },
 ];
 

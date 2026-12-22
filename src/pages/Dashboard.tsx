@@ -151,7 +151,7 @@ export function Dashboard() {
       <AiInsightCard year={year} month={month} />
 
       {bills.length > 0 && (
-        <Link to="/fixas" className="block active:scale-[0.98]">
+        <Link to="/lancamentos" className="block active:scale-[0.98]">
           <Card className="flex items-center justify-between py-3">
             <div className="flex items-center gap-3">
               <span

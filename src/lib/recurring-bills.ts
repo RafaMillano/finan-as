@@ -1,11 +1,21 @@
 import { installmentNumber } from "@/lib/month";
 import type { BillPayment, RecurringBill } from "@/types/database";
 
-// Uma conta fixa "vale" num mês se esse mês está dentro do intervalo de
-// parcelas dela (sem total = vale pra sempre a partir do início).
+// Número da ocorrência (1ª, 2ª...) de uma conta fixa num mês, já considerando
+// o intervalo (mensal, a cada 2 meses, trimestral...). null = esse mês não é
+// uma ocorrência dela.
+export function billOccurrenceNumber(bill: RecurringBill, year: number, month: number): number | null {
+  const interval = bill.interval_months || 1;
+  const rawDiff = installmentNumber(bill.start_year, bill.start_month, year, month) - 1;
+  if (rawDiff < 0 || rawDiff % interval !== 0) return null;
+  return rawDiff / interval + 1;
+}
+
+// Uma conta fixa "vale" num mês se esse mês é uma das ocorrências dela (sem
+// total de parcelas = vale pra sempre a partir do início).
 export function billAppliesInMonth(bill: RecurringBill, year: number, month: number): boolean {
-  const installment = installmentNumber(bill.start_year, bill.start_month, year, month);
-  return installment >= 1 && (!bill.total_installments || installment <= bill.total_installments);
+  const occurrence = billOccurrenceNumber(bill, year, month);
+  return occurrence !== null && (!bill.total_installments || occurrence <= bill.total_installments);
 }
 
 export function isBillPaidInMonth(bill: RecurringBill, payments: BillPayment[], year: number, month: number): boolean {

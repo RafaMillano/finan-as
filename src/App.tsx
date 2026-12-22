@@ -9,9 +9,8 @@ import { Login } from "@/pages/Login";
 import { Onboarding } from "@/pages/Onboarding";
 import { Dashboard } from "@/pages/Dashboard";
 import { Accounts } from "@/pages/Accounts";
-import { Transactions } from "@/pages/Transactions";
+import { Lancamentos } from "@/pages/Lancamentos";
 import { Assistant } from "@/pages/Assistant";
-import { RecurringBills } from "@/pages/RecurringBills";
 import { Categories } from "@/pages/Categories";
 import { Reports } from "@/pages/Reports";
 import { Goals } from "@/pages/Goals";
@@ -73,8 +72,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="assistente" element={<Assistant />} />
         <Route path="contas" element={<Accounts />} />
-        <Route path="fixas" element={<RecurringBills />} />
-        <Route path="lancamentos" element={<Transactions />} />
+        <Route path="lancamentos" element={<Lancamentos />} />
         <Route path="categorias" element={<Categories />} />
         <Route path="relatorios" element={<Reports />} />
         <Route path="caixinhas" element={<Goals />} />

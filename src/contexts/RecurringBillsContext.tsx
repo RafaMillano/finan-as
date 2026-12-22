@@ -12,7 +12,7 @@ interface RecurringBillsContextValue {
   createBill: (
     input: Pick<
       RecurringBill,
-      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month" | "interval_months"
     > & {
       total_installments?: number | null;
     },
@@ -21,7 +21,7 @@ interface RecurringBillsContextValue {
     id: string,
     input: Pick<
       RecurringBill,
-      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month" | "interval_months"
     > & {
       total_installments?: number | null;
     },
@@ -70,7 +70,7 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
   async function createBill(
     input: Pick<
       RecurringBill,
-      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month" | "interval_months"
     > & {
       total_installments?: number | null;
     },
@@ -90,7 +90,7 @@ export function RecurringBillsProvider({ children }: { children: ReactNode }) {
     id: string,
     input: Pick<
       RecurringBill,
-      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month"
+      "name" | "kind" | "account_id" | "category_id" | "estimated_amount" | "due_day" | "start_year" | "start_month" | "interval_months"
     > & {
       total_installments?: number | null;
     },
