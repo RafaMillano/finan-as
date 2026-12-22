@@ -1,4 +1,4 @@
-import { CalendarClock, LayoutGrid, ListTree, Sparkles, UserPlus, Wallet, LogOut } from "lucide-react";
+import { CalendarClock, LayoutGrid, ListTree, Shield, Sparkles, UserPlus, Wallet, LogOut } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
@@ -27,18 +27,27 @@ export function Layout() {
             <p className="text-xs text-[var(--color-text-muted)]">Olá, {member?.display_name}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
           <NavLink
             to="/convidar"
-            className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            aria-label="Convidar"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10"
           >
-            <UserPlus size={14} /> Convidar
+            <UserPlus size={17} />
+          </NavLink>
+          <NavLink
+            to="/seguranca"
+            aria-label="Segurança"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10"
+          >
+            <Shield size={17} />
           </NavLink>
           <button
             onClick={signOut}
-            className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            aria-label="Sair"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10"
           >
-            <LogOut size={14} /> Sair
+            <LogOut size={17} />
           </button>
         </div>
       </header>

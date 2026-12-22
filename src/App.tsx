@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFamily } from "@/contexts/FamilyContext";
+import { useMfaStatus } from "@/hooks/useMfaStatus";
+import { MfaChallengeScreen } from "@/components/MfaChallengeScreen";
 import { Layout } from "@/components/Layout";
 import { Login } from "@/pages/Login";
 import { Onboarding } from "@/pages/Onboarding";
@@ -10,6 +12,7 @@ import { Transactions } from "@/pages/Transactions";
 import { Assistant } from "@/pages/Assistant";
 import { RecurringBills } from "@/pages/RecurringBills";
 import { Invite } from "@/pages/Invite";
+import { Security } from "@/pages/Security";
 
 function FullPageMessage({ text }: { text: string }) {
   return (
@@ -21,7 +24,8 @@ function FullPageMessage({ text }: { text: string }) {
 
 export default function App() {
   const { user, loading: authLoading } = useAuth();
-  const { family, loading: familyLoading } = useFamily();
+  const { family, loading: familyLoading, refresh: refreshFamily } = useFamily();
+  const { status: mfaStatus, recheck: recheckMfa } = useMfaStatus();
 
   if (authLoading) return <FullPageMessage text="Carregando..." />;
 
@@ -30,6 +34,21 @@ export default function App() {
       <Routes>
         <Route path="*" element={<Login />} />
       </Routes>
+    );
+  }
+
+  if (mfaStatus === "checking") return <FullPageMessage text="Carregando..." />;
+
+  if (mfaStatus === "needs-challenge") {
+    return (
+      <MfaChallengeScreen
+        onVerified={() => {
+          // A família/contas ficaram bloqueadas pelo RLS enquanto a sessão não
+          // tinha o código confirmado — busca de novo agora que já tem.
+          recheckMfa();
+          refreshFamily();
+        }}
+      />
     );
   }
 
@@ -52,6 +71,7 @@ export default function App() {
         <Route path="fixas" element={<RecurringBills />} />
         <Route path="lancamentos" element={<Transactions />} />
         <Route path="convidar" element={<Invite />} />
+        <Route path="seguranca" element={<Security />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
